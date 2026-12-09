@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendar dimension with ISO weeks and period flags (current week, last week, same weeks last year).
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_store
+    description: Store dimension, including the online channel.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    description: Product dimension with list margin.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: fct_sales
+    description: >
+      Order-line sales fact. Columns prefixed `ftt_` are additive measures and are
+      picked up automatically by downstream aggregates.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_date
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: ftt_gross_sales_value
+        description: Value of completed and later-returned lines.
+        data_tests: [non_negative]
+      - name: ftt_gross_sales_units
+        description: Units of completed and later-returned lines.
+      - name: ftt_gross_sales_cost
+        description: Landed cost of gross units.
+      - name: ftt_return_value
+        description: Value of returned lines.
+        data_tests: [non_negative]
+      - name: ftt_return_units
+        description: Units returned.
+      - name: ftt_net_sales_value
+        description: Gross sales minus returns.
+        data_tests: [non_negative]
+      - name: ftt_net_sales_units
+        description: Net units sold.
+      - name: ftt_net_sales_profit
+        description: Net sales value minus landed cost.
+      - name: ftt_promo_value
+        description: Discount given versus list price on net sales.
+        data_tests: [non_negative]
+      - name: ftt_cancelled_value
+        description: Value of cancelled lines (excluded from sales).
+
+  - name: fct_sales_weekly
+    description: Weekly sales by store and product option. Measures are generated from fct_sales's documented ftt_ columns.
+
+  - name: mart_store_weekly_performance
+    description: Store weekly KPIs, ready for a BI tool, with week-over-week growth, a 4-week rolling average and rank.
+    columns:
+      - name: net_sales_rank_in_week
+        data_tests: [not_null]

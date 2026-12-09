@@ -1,0 +1,7 @@
+select
+    order_id,
+    store_id,
+    customer_id,
+    cast(order_date as date) as order_date,
+    lower(trim(status))      as order_status
+from {{ ref('raw_orders') }}
