@@ -1,0 +1,120 @@
+version: 2
+
+# MetricFlow semantic layer over the marts.
+#   - Semantic models describe entities (join keys), dimensions and measures.
+#   - Metrics (in _metrics.yml) are the governed business definitions that BI tools and AI agents query.
+# Every agent, dashboard and person who asks for "net sales" gets the same SQL.
+
+models:
+  - name: metricflow_time_spine
+    description: One row per day; MetricFlow uses it for cumulative and offset metrics.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests: [unique, not_null]
+
+semantic_models:
+  - name: sales
+    description: Order-line sales. One row per order line, with sales split into gross, return and net buckets.
+    model: ref('fct_sales')
+    defaults:
+      agg_time_dimension: order_date
+    entities:
+      - name: order_item
+        type: primary
+        expr: order_item_id
+      - name: order
+        type: foreign
+        expr: order_id
+      - name: store
+        type: foreign
+        expr: store_id
+      - name: product
+        type: foreign
+        expr: product_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: order_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_status
+        type: categorical
+        description: completed, returned or cancelled.
+    measures:
+      - name: gross_sales_value
+        description: Value of completed and later-returned lines.
+        agg: sum
+        expr: ftt_gross_sales_value
+      - name: gross_sales_cost
+        description: Landed cost of gross units.
+        agg: sum
+        expr: ftt_gross_sales_cost
+      - name: return_value
+        description: Value of returned lines.
+        agg: sum
+        expr: ftt_return_value
+      - name: return_units
+        agg: sum
+        expr: ftt_return_units
+      - name: net_sales_value
+        description: Gross sales minus returns (completed lines only).
+        agg: sum
+        expr: ftt_net_sales_value
+      - name: net_sales_units
+        agg: sum
+        expr: ftt_net_sales_units
+      - name: net_sales_profit
+        description: Net sales value minus landed cost.
+        agg: sum
+        expr: ftt_net_sales_profit
+      - name: promo_value
+        description: Discount given versus list price on net sales.
+        agg: sum
+        expr: ftt_promo_value
+      - name: cancelled_value
+        agg: sum
+        expr: ftt_cancelled_value
+      - name: completed_orders
+        description: Distinct orders with status completed.
+        agg: count_distinct
+        expr: case when order_status = 'completed' then order_id end
+      - name: buying_customers
+        description: Distinct customers with at least one completed order.
+        agg: count_distinct
+        expr: case when order_status = 'completed' then customer_id end
+
+  - name: stores
+    description: Store dimension, including the online channel.
+    model: ref('dim_store')
+    entities:
+      - name: store
+        type: primary
+        expr: store_id
+    dimensions:
+      - name: store_name
+        type: categorical
+      - name: city
+        type: categorical
+      - name: state
+        type: categorical
+      - name: channel
+        type: categorical
+        description: Store or online.
+
+  - name: products
+    description: Product dimension.
+    model: ref('dim_product')
+    entities:
+      - name: product
+        type: primary
+        expr: product_id
+    dimensions:
+      - name: product_name
+        type: categorical
+      - name: category
+        type: categorical

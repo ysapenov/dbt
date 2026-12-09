@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "retail-metrics": {
+      "command": "python",
+      "args": ["semantic_mcp/server.py"]
+    }
+  }
+}

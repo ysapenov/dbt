@@ -5,6 +5,7 @@ select
     order_id,
     order_date,
     store_id,
+    customer_id,
     product_id,
     order_status,
 

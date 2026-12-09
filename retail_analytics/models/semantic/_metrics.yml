@@ -1,0 +1,134 @@
+version: 2
+
+# Governed metric definitions. Names and descriptions are written for both people and AI agents:
+# the description says what is included, what is excluded and which synonyms map to the metric.
+
+metrics:
+  # ---- simple ----
+  - name: net_sales
+    label: Net sales
+    description: >
+      Revenue from completed order lines, after returns. Excludes cancelled and returned lines.
+      Synonyms: revenue, sales, net revenue.
+    type: simple
+    type_params:
+      measure: net_sales_value
+
+  - name: gross_sales
+    label: Gross sales
+    description: Value of completed plus later-returned lines, before returns. Excludes cancelled lines.
+    type: simple
+    type_params:
+      measure: gross_sales_value
+
+  - name: returns
+    label: Returns
+    description: "Value of returned lines. Synonyms: return amount, refunds."
+    type: simple
+    type_params:
+      measure: return_value
+
+  - name: net_profit
+    label: Net profit
+    description: "Net sales minus landed cost of the units sold. Synonyms: profit, margin dollars."
+    type: simple
+    type_params:
+      measure: net_sales_profit
+
+  - name: units_sold
+    label: Units sold
+    description: "Net units on completed lines. Synonyms: quantity, volume."
+    type: simple
+    type_params:
+      measure: net_sales_units
+
+  - name: orders
+    label: Orders
+    description: "Distinct completed orders. A returned or cancelled order is not counted. Synonyms: transactions, baskets."
+    type: simple
+    type_params:
+      measure: completed_orders
+
+  - name: buying_customers
+    label: Buying customers
+    description: "Distinct customers with at least one completed order in the period. Synonyms: active customers."
+    type: simple
+    type_params:
+      measure: buying_customers
+
+  - name: promo_value
+    label: Promotional discount
+    description: "Discount given versus list price on completed lines. Synonyms: discounts, markdowns."
+    type: simple
+    type_params:
+      measure: promo_value
+
+  # ---- ratio ----
+  - name: average_order_value
+    label: Average order value
+    description: "Net sales per completed order. Synonyms: AOV, average basket, average ticket."
+    type: ratio
+    type_params:
+      numerator: net_sales
+      denominator: orders
+
+  - name: return_rate
+    label: Return rate
+    description: >
+      Returns as a share of gross sales (value, not units). This is the definition to use when a
+      question says "return rate" without saying units or orders.
+    type: ratio
+    type_params:
+      numerator: returns
+      denominator: gross_sales
+
+  - name: net_margin_pct
+    label: Net margin %
+    description: Net profit as a share of net sales.
+    type: ratio
+    type_params:
+      numerator: net_profit
+      denominator: net_sales
+
+  # ---- cumulative ----
+  - name: net_sales_mtd
+    label: Net sales month to date
+    description: Running total of net sales from the first day of each month.
+    type: cumulative
+    type_params:
+      measure: net_sales_value
+      cumulative_type_params:
+        grain_to_date: month
+
+  # ---- derived (period over period) ----
+  - name: net_sales_last_year
+    label: Net sales, same period last year
+    description: Net sales shifted by one year, for year-over-year comparisons.
+    type: derived
+    type_params:
+      expr: net_sales_ly
+      metrics:
+        - name: net_sales
+          offset_window: 1 year
+          alias: net_sales_ly
+
+  - name: net_sales_yoy_growth
+    label: Net sales YoY growth
+    description: (Net sales - net sales same period last year) / net sales same period last year.
+    type: derived
+    type_params:
+      expr: (net_sales - net_sales_ly) / nullif(net_sales_ly, 0)
+      metrics:
+        - name: net_sales
+        - name: net_sales
+          offset_window: 1 year
+          alias: net_sales_ly
+
+saved_queries:
+  - name: store_monthly_kpis
+    description: Monthly KPIs by store, the most common BI request.
+    query_params:
+      metrics: [net_sales, orders, average_order_value, return_rate]
+      group_by:
+        - TimeDimension('metric_time', 'month')
+        - Dimension('store__store_name')
